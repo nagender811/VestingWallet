@@ -111,5 +111,23 @@ contract VestingWallet is Ownable {
         emit TokenReleased(msg.sender, claimable);
     }
 
-   
+    function revoke() external onlyOwner {
+        VestingSchedule storage schedule = vestingSchedule[msg.sender];
+
+        if (schedule.totalAmount < 0) revert BeneficiaryScheduleNotExist();
+
+        if (schedule.revoked) revert BeneficiaryScheduleAlreadyrevoked();
+
+        uint256 vested = vestedAmount();
+
+        uint256 unvestedAmount = schedule.totalAmount - vested;
+
+        schedule.revoked = true;
+
+        schedule.totalAmount = vested;
+
+        TOKEN.safeTransfer(owner(), unvestedAmount);
+
+        emit ScheduleRevoked(msg.sender, unvestedAmount);
+    }
 }
