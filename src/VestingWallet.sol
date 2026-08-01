@@ -93,5 +93,23 @@ contract VestingWallet is Ownable {
         return vested;
     }
 
+    function release() external {
+        VestingSchedule storage schedule = vestingSchedule[msg.sender];
+
+        uint256 elapsedTime = block.timestamp - schedule.startTime;
+
+        uint256 vested = (schedule.totalAmount * elapsedTime) /
+            schedule.duration;
+
+        uint256 claimable = vested - schedule.released;
+
+        require(claimable > 0, "Nothing to Claim");
+
+        schedule.released += claimable;
+        TOKEN.safeTransfer(msg.sender, claimable);
+
+        emit TokenReleased(msg.sender, claimable);
+    }
+
    
 }
