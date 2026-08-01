@@ -11,6 +11,8 @@ contract VestingWallet is Ownable {
     error InvalidAddress();
     error AmountMustBeGreaterThanZero();
     error DurationMustBeGreaterThanZero();
+    error BeneficiaryScheduleNotExist();
+    error BeneficiaryScheduleAlreadyrevoked();
 
     IERC20 public immutable TOKEN;
 
@@ -32,33 +34,35 @@ contract VestingWallet is Ownable {
     }
 
     event ScheduleCreated(address indexed beneficiary, uint256 amount);
+    event TokenReleased(address indexed beneficiary, uint256 amount);
+    event ScheduleRevoked(address indexed beneficiary, uint256 amount);
 
     function createVestingSchedule(
         address beneficiary,
         uint256 amount,
-        uint256 _startTime,
-        uint256 _cliffDuration,
-        uint256 _duration
+        uint256 startTime,
+        uint256 cliffDuration,
+        uint256 duration
     ) external onlyOwner {
         if (beneficiary == address(0)) revert InvalidAddress();
         if (amount < 0) revert AmountMustBeGreaterThanZero();
-        if (_duration < 0) revert DurationMustBeGreaterThanZero();
+        if (duration < 0) revert DurationMustBeGreaterThanZero();
         require(
-            _cliffDuration <= _duration,
+            cliffDuration <= duration,
             "Cliff duration must be lesser than Duration"
         );
 
         require(
-            vestingSchedule[beneficiary].totalAmount == 0,
+            vestingSchedule[beneficiary].totalAmount >= 0,
             "Schedule already exists"
         );
 
         vestingSchedule[beneficiary] = VestingSchedule({
             totalAmount: amount,
             released: 0,
-            startTime: _startTime,
-            cliffDuration: _cliffDuration,
-            duration: _duration,
+            startTime: startTime,
+            cliffDuration: cliffDuration,
+            duration: duration,
             revoked: false
         });
 
@@ -67,5 +71,27 @@ contract VestingWallet is Ownable {
         emit ScheduleCreated(beneficiary, amount);
     }
 
-    function vestedAmount() external returns (uint256) {}
+    function vestedAmount() public view returns (uint256) {
+        VestingSchedule memory schedule = vestingSchedule[msg.sender];
+
+        if (schedule.totalAmount == 0) {
+            return 0;
+        }
+        if (block.timestamp < schedule.startTime + schedule.cliffDuration) {
+            return 0;
+        }
+
+        if (block.timestamp >= schedule.startTime + schedule.duration) {
+            return schedule.totalAmount;
+        }
+
+        uint256 elapsedTime = block.timestamp - schedule.startTime;
+
+        uint256 vested = (schedule.totalAmount * elapsedTime) /
+            schedule.duration;
+
+        return vested;
+    }
+
+   
 }
